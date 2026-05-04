@@ -1,0 +1,1121 @@
+<!DOCTYPE html>
+<html lang="en" class="light">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QR Forge — QR Code Generator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@400;500&display=swap"
+        rel="stylesheet" />
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        syne: ['Syne', 'sans-serif'],
+                        mono: ['DM Mono', 'monospace'],
+                    },
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* ─── Base ─── */
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+        }
+
+        :root {
+            --accent: #ff5c1a;
+            --accent-2: #ffd166;
+            --bg: #f5f2ed;
+            --card: #ffffff;
+            --border: #e2ddd6;
+            --text: #1a1714;
+            --muted: #7a736b;
+            --dot: rgba(0, 0, 0, 0.07);
+        }
+
+        .dark {
+            --bg: #111010;
+            --card: #1c1b1a;
+            --border: #2e2c2a;
+            --text: #f0ece6;
+            --muted: #8a837b;
+            --dot: rgba(255, 255, 255, 0.045);
+        }
+
+        html,
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Syne', sans-serif;
+            transition: background 0.3s, color 0.3s;
+            min-height: 100vh;
+        }
+
+        /* ─── Dot Grid Background ─── */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image: radial-gradient(circle, var(--dot) 1.5px, transparent 1.5px);
+            background-size: 28px 28px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* ─── Card ─── */
+        .card {
+            background: var(--card);
+            border: 1.5px solid var(--border);
+            transition: background 0.3s, border-color 0.3s;
+        }
+
+        /* ─── Input / Select ─── */
+        .field {
+            background: var(--bg);
+            border: 1.5px solid var(--border);
+            color: var(--text);
+            font-family: 'Syne', sans-serif;
+            border-radius: 10px;
+            padding: 10px 14px;
+            width: 100%;
+            font-size: 0.875rem;
+            transition: border-color 0.2s, background 0.3s;
+            outline: none;
+        }
+
+        .field:focus {
+            border-color: var(--accent);
+        }
+
+        .field::placeholder {
+            color: var(--muted);
+        }
+
+        select.field {
+            appearance: none;
+            cursor: pointer;
+        }
+
+        /* ─── Label ─── */
+        .lbl {
+            font-size: 0.72rem;
+            font-weight: 700;
+            letter-spacing: 0.1em;
+            text-transform: uppercase;
+            color: var(--muted);
+            display: block;
+            margin-bottom: 6px;
+        }
+
+        /* ─── Accent Button ─── */
+        .btn-accent {
+            background: var(--accent);
+            color: #fff;
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 0.875rem;
+            letter-spacing: 0.04em;
+            border: none;
+            border-radius: 10px;
+            padding: 11px 20px;
+            cursor: pointer;
+            transition: opacity 0.2s, transform 0.15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn-accent:hover {
+            opacity: 0.88;
+            transform: translateY(-1px);
+        }
+
+        .btn-accent:active {
+            transform: translateY(0);
+            opacity: 1;
+        }
+
+        /* ─── Ghost Button ─── */
+        .btn-ghost {
+            background: transparent;
+            color: var(--text);
+            font-family: 'Syne', sans-serif;
+            font-weight: 600;
+            font-size: 0.875rem;
+            border: 1.5px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 18px;
+            cursor: pointer;
+            transition: border-color 0.2s, background 0.2s, transform 0.15s;
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+        }
+
+        .btn-ghost:hover {
+            border-color: var(--accent);
+            color: var(--accent);
+            transform: translateY(-1px);
+        }
+
+        /* ─── Tab ─── */
+        .tab-btn {
+            font-family: 'Syne', sans-serif;
+            font-weight: 600;
+            font-size: 0.78rem;
+            letter-spacing: 0.05em;
+            padding: 7px 13px;
+            border-radius: 8px;
+            border: 1.5px solid transparent;
+            background: transparent;
+            color: var(--muted);
+            cursor: pointer;
+            transition: all 0.2s;
+            white-space: nowrap;
+        }
+
+        .tab-btn.active {
+            background: var(--accent);
+            color: #fff;
+            border-color: var(--accent);
+        }
+
+        .tab-btn:not(.active):hover {
+            border-color: var(--border);
+            color: var(--text);
+        }
+
+        /* ─── Color Swatch ─── */
+        .color-wrap {
+            position: relative;
+            width: 44px;
+            height: 38px;
+            border-radius: 10px;
+            border: 1.5px solid var(--border);
+            overflow: hidden;
+            cursor: pointer;
+            flex-shrink: 0;
+        }
+
+        .color-wrap input[type="color"] {
+            position: absolute;
+            inset: -4px;
+            width: calc(100% + 8px);
+            height: calc(100% + 8px);
+            border: none;
+            cursor: pointer;
+            opacity: 0;
+        }
+
+        .color-preview {
+            width: 100%;
+            height: 100%;
+            border-radius: 8px;
+            pointer-events: none;
+        }
+
+        /* ─── Range Slider ─── */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 4px;
+            border-radius: 4px;
+            background: var(--border);
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: var(--accent);
+            border: 3px solid var(--card);
+            box-shadow: 0 0 0 1.5px var(--accent);
+            cursor: pointer;
+            transition: transform 0.15s;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        /* ─── QR Preview ─── */
+        #qr-container canvas,
+        #qr-container img {
+            border-radius: 4px;
+        }
+
+        /* ─── Skeleton ─── */
+        .skeleton {
+            background: linear-gradient(90deg, var(--border) 25%, var(--bg) 50%, var(--border) 75%);
+            background-size: 200% 100%;
+            animation: shimmer 1.4s infinite;
+            border-radius: 12px;
+        }
+
+        @keyframes shimmer {
+            0% {
+                background-position: 200% 0;
+            }
+
+            100% {
+                background-position: -200% 0;
+            }
+        }
+
+        /* ─── Toast ─── */
+        #toast {
+            position: fixed;
+            bottom: 28px;
+            right: 28px;
+            background: var(--text);
+            color: var(--card);
+            font-family: 'Syne', sans-serif;
+            font-weight: 600;
+            font-size: 0.85rem;
+            padding: 12px 20px;
+            border-radius: 12px;
+            opacity: 0;
+            transform: translateY(12px);
+            transition: opacity 0.3s, transform 0.3s;
+            pointer-events: none;
+            z-index: 999;
+        }
+
+        #toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* ─── Dark toggle ─── */
+        .toggle-track {
+            width: 44px;
+            height: 24px;
+            border-radius: 12px;
+            background: var(--border);
+            position: relative;
+            cursor: pointer;
+            transition: background 0.3s;
+            border: 1.5px solid var(--border);
+            flex-shrink: 0;
+        }
+
+        .toggle-track.on {
+            background: var(--accent);
+            border-color: var(--accent);
+        }
+
+        .toggle-thumb {
+            width: 18px;
+            height: 18px;
+            border-radius: 50%;
+            background: #fff;
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            transition: transform 0.3s;
+            box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
+        }
+
+        .toggle-track.on .toggle-thumb {
+            transform: translateX(20px);
+        }
+
+        /* ─── Logo upload ─── */
+        .upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s;
+            position: relative;
+        }
+
+        .upload-zone:hover {
+            border-color: var(--accent);
+        }
+
+        .upload-zone input {
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            cursor: pointer;
+        }
+
+        /* ─── Scroll ─── */
+        ::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        /* ─── Transitions ─── */
+        .fade-in {
+            animation: fadeIn 0.25s ease both;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(6px);
+            }
+
+            to {
+                opacity: 1;
+                transform: none;
+            }
+        }
+
+        /* ─── Accent badge ─── */
+        .badge {
+            background: var(--accent);
+            color: #fff;
+            font-size: 0.65rem;
+            font-weight: 800;
+            letter-spacing: 0.1em;
+            padding: 2px 8px;
+            border-radius: 20px;
+            text-transform: uppercase;
+        }
+
+        /* ─── Encoded value strip ─── */
+        #encoded-strip {
+            font-family: 'DM Mono', monospace;
+            font-size: 0.72rem;
+            color: var(--muted);
+            background: var(--bg);
+            border: 1.5px solid var(--border);
+            border-radius: 8px;
+            padding: 8px 12px;
+            word-break: break-all;
+            line-height: 1.6;
+            max-height: 72px;
+            overflow-y: auto;
+            transition: background 0.3s;
+        }
+    </style>
+</head>
+
+<body class="relative z-10 min-h-screen">
+
+    <!-- ─── Toast ─── -->
+    <div id="toast">Copied!</div>
+
+    <!-- ─── Header ─── -->
+    <header class="relative z-10 flex items-center justify-between px-6 py-5 max-w-6xl mx-auto">
+        <div class="flex items-center gap-3">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center" style="background:var(--accent)">
+                <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="#fff" stroke-width="2"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="2" width="6" height="6" rx="1" />
+                    <rect x="12" y="2" width="6" height="6" rx="1" />
+                    <rect x="2" y="12" width="6" height="6" rx="1" />
+                    <path d="M12 12h2v2h-2zM16 12h2M12 16h2M16 16h2M14 14v2" />
+                </svg>
+            </div>
+            <span class="font-syne font-800 text-xl tracking-tight" style="font-weight:800">QR Forge</span>
+            <span class="badge">Free</span>
+        </div>
+        <!-- Dark Mode Toggle -->
+        <div class="flex items-center gap-3">
+            <span class="text-sm" style="color:var(--muted)" id="dark-label">Light</span>
+            <div class="toggle-track" id="dark-toggle" onclick="toggleDark()">
+                <div class="toggle-thumb"></div>
+            </div>
+        </div>
+    </header>
+
+    <!-- ─── Main ─── -->
+    <main class="relative z-10 max-w-6xl mx-auto px-4 pb-16">
+
+        <!-- Hero Text -->
+        <div class="mb-8 mt-2">
+            <h1 class="font-syne text-4xl md:text-5xl font-extrabold leading-tight tracking-tight">
+                Generate QR codes<br /><span style="color:var(--accent)">in seconds.</span>
+            </h1>
+            <p class="mt-2 text-sm" style="color:var(--muted)">
+                No sign-up. No backend. Runs entirely in your browser.
+            </p>
+        </div>
+
+        <!-- Grid -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+            <!-- ─── LEFT: Controls ─── -->
+            <div class="card rounded-2xl p-6 flex flex-col gap-6 shadow-sm">
+
+                <!-- QR Type Tabs -->
+                <div>
+                    <label class="lbl">QR Type</label>
+                    <div class="flex flex-wrap gap-2" id="type-tabs">
+                        <button class="tab-btn active" data-type="url">URL</button>
+                        <button class="tab-btn" data-type="text">Text</button>
+                        <button class="tab-btn" data-type="wifi">WiFi</button>
+                        <button class="tab-btn" data-type="email">Email</button>
+                        <button class="tab-btn" data-type="phone">Phone</button>
+                        <button class="tab-btn" data-type="sms">SMS</button>
+                        <button class="tab-btn" data-type="vcard">vCard</button>
+                        <button class="tab-btn" data-type="social">Social</button>
+                    </div>
+                </div>
+
+                <!-- Dynamic Fields -->
+                <div id="dynamic-fields" class="fade-in flex flex-col gap-4"></div>
+
+                <!-- ─── Customisation ─── -->
+                <div class="flex flex-col gap-4">
+                    <div class="h-px" style="background:var(--border)"></div>
+                    <p class="lbl" style="margin-bottom:0">Customise</p>
+
+                    <!-- Colors -->
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="lbl">Foreground</label>
+                            <div class="flex items-center gap-2">
+                                <div class="color-wrap" id="fg-wrap">
+                                    <div class="color-preview" id="fg-preview" style="background:#000000"></div>
+                                    <input type="color" id="fg-color" value="#000000" />
+                                </div>
+                                <span class="field" id="fg-hex"
+                                    style="cursor:default; user-select:all; flex:1">#000000</span>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="lbl">Background</label>
+                            <div class="flex items-center gap-2">
+                                <div class="color-wrap" id="bg-wrap">
+                                    <div class="color-preview" id="bg-preview" style="background:#ffffff"></div>
+                                    <input type="color" id="bg-color" value="#ffffff" />
+                                </div>
+                                <span class="field" id="bg-hex"
+                                    style="cursor:default; user-select:all; flex:1">#ffffff</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Size -->
+                    <div>
+                        <label class="lbl">Size — <span id="size-val">240</span>px</label>
+                        <input type="range" id="qr-size" min="120" max="480" value="240" step="8" />
+                    </div>
+
+                    <!-- Error Correction -->
+                    <div>
+                        <label class="lbl">Error Correction</label>
+                        <select class="field" id="error-level">
+                            <option value="L">L — Low (7%)</option>
+                            <option value="M" selected>M — Medium (15%)</option>
+                            <option value="Q">Q — Quartile (25%)</option>
+                            <option value="H">H — High (30%)</option>
+                        </select>
+                    </div>
+
+                    <!-- Logo Upload -->
+                    <div>
+                        <label class="lbl">Center Logo (optional)</label>
+                        <div class="upload-zone" id="upload-zone">
+                            <input type="file" id="logo-input" accept="image/*" />
+                            <div id="upload-inner">
+                                <svg class="mx-auto mb-1" width="22" height="22" fill="none" stroke="currentColor"
+                                    stroke-width="1.5" viewBox="0 0 24 24" style="color:var(--muted)">
+                                    <path stroke-linecap="round" stroke-linejoin="round"
+                                        d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+                                </svg>
+                                <p class="text-xs" style="color:var(--muted)">Click to upload logo image</p>
+                            </div>
+                        </div>
+                        <button class="btn-ghost mt-2 text-xs py-1 px-3" id="remove-logo" style="display:none">
+                            ✕ Remove Logo
+                        </button>
+                    </div>
+                </div>
+
+            </div>
+
+            <!-- ─── RIGHT: Preview ─── -->
+            <div class="flex flex-col gap-4">
+
+                <!-- QR Preview Card -->
+                <div class="card rounded-2xl p-6 flex flex-col items-center gap-5 shadow-sm">
+                    <div class="flex items-center justify-between w-full">
+                        <span class="lbl" style="margin:0">Preview</span>
+                        <span id="qr-type-badge" class="badge">URL</span>
+                    </div>
+
+                    <!-- QR Display -->
+                    <div id="qr-outer" class="w-full flex items-center justify-center" style="min-height:260px">
+                        <div id="skeleton" class="skeleton" style="width:240px;height:240px"></div>
+                        <div id="qr-container" style="display:none"></div>
+                    </div>
+
+                    <!-- Empty state -->
+                    <div id="empty-state" style="display:none" class="text-center py-6">
+                        <p class="text-sm" style="color:var(--muted)">Start typing to generate your QR code.</p>
+                    </div>
+
+                    <!-- Actions -->
+                    <div class="flex flex-wrap gap-3 w-full justify-center">
+                        <button class="btn-accent" id="download-btn" disabled style="opacity:0.4;cursor:not-allowed">
+                            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3" />
+                            </svg>
+                            Download PNG
+                        </button>
+                        <button class="btn-ghost" id="copy-btn" disabled style="opacity:0.4;cursor:not-allowed">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M8.25 7.5V6.108c0-1.135.845-2.098 1.976-2.192.373-.03.748-.057 1.123-.08M15.75 18H18a2.25 2.25 0 002.25-2.25V6.108c0-1.135-.845-2.098-1.976-2.192a48.424 48.424 0 00-1.123-.08M15.75 18.75v-1.875a3.375 3.375 0 00-3.375-3.375h-1.5a1.125 1.125 0 01-1.125-1.125v-1.5A3.375 3.375 0 006.375 7.5H5.25m11.9-3.664A2.251 2.251 0 0015 2.25h-1.5a2.251 2.251 0 00-2.236 2.586" />
+                            </svg>
+                            Copy Data
+                        </button>
+                        <button class="btn-ghost" id="reset-btn">
+                            <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"
+                                viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round"
+                                    d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+                            </svg>
+                            Reset
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Encoded Data -->
+                <div class="card rounded-2xl p-5 shadow-sm">
+                    <div class="flex items-center justify-between mb-3">
+                        <label class="lbl" style="margin:0">Encoded Data</label>
+                        <button class="btn-ghost py-1 px-3 text-xs" id="copy-raw-btn">Copy</button>
+                    </div>
+                    <div id="encoded-strip">—</div>
+                </div>
+
+                <!-- Stats bar -->
+                <div class="card rounded-2xl px-5 py-4 shadow-sm flex flex-wrap gap-4">
+                    <div>
+                        <p class="lbl" style="margin-bottom:2px">Characters</p>
+                        <p class="font-mono text-sm font-600" id="stat-chars">0</p>
+                    </div>
+                    <div>
+                        <p class="lbl" style="margin-bottom:2px">Data Type</p>
+                        <p class="font-mono text-sm font-600" id="stat-type">URL</p>
+                    </div>
+                    <div>
+                        <p class="lbl" style="margin-bottom:2px">Error Level</p>
+                        <p class="font-mono text-sm font-600" id="stat-ecl">M</p>
+                    </div>
+                    <div>
+                        <p class="lbl" style="margin-bottom:2px">QR Size</p>
+                        <p class="font-mono text-sm font-600" id="stat-size">240px</p>
+                    </div>
+                </div>
+
+            </div>
+        </div>
+    </main>
+
+    <!-- ─── Script ─── -->
+    <script>
+        /* ════════════════════════════════════════════════════════════
+           QR FORGE — Main Script
+           ════════════════════════════════════════════════════════════ */
+
+        // ── State ──────────────────────────────────────────────────
+        const state = {
+            type: 'url',
+            fgColor: '#000000',
+            bgColor: '#ffffff',
+            size: 240,
+            ecl: 'M',
+            logoDataUrl: null,
+            encodedData: '',
+            qrGenerated: false,
+        };
+
+        // ── Field Definitions per QR type ──────────────────────────
+        const TYPES = {
+            url: {
+                label: 'URL',
+                fields: [
+                    { id: 'url', label: 'Website URL', type: 'url', placeholder: 'https://example.com' },
+                ],
+                encode: (v) => v.url || '',
+            },
+            text: {
+                label: 'Text',
+                fields: [
+                    { id: 'text', label: 'Plain Text', type: 'textarea', placeholder: 'Enter any text…' },
+                ],
+                encode: (v) => v.text || '',
+            },
+            wifi: {
+                label: 'WiFi',
+                fields: [
+                    { id: 'ssid', label: 'Network Name (SSID)', type: 'text', placeholder: 'MyWiFi' },
+                    { id: 'password', label: 'Password', type: 'text', placeholder: '••••••••' },
+                    { id: 'encryption', label: 'Encryption', type: 'select', options: ['WPA', 'WEP', 'nopass'] },
+                    { id: 'hidden', label: 'Hidden Network', type: 'select', options: ['false', 'true'] },
+                ],
+                encode: (v) =>
+                    `WIFI:T:${v.encryption || 'WPA'};S:${v.ssid || ''};P:${v.password || ''};H:${v.hidden || 'false'};;`,
+            },
+            email: {
+                label: 'Email',
+                fields: [
+                    { id: 'to', label: 'Email Address', type: 'email', placeholder: 'someone@email.com' },
+                    { id: 'subject', label: 'Subject', type: 'text', placeholder: 'Hello!' },
+                    { id: 'body', label: 'Message', type: 'textarea', placeholder: 'Your message…' },
+                ],
+                encode: (v) => `mailto:${v.to || ''}?subject=${encodeURIComponent(v.subject || '')}&body=${encodeURIComponent(v.body || '')}`,
+            },
+            phone: {
+                label: 'Phone',
+                fields: [
+                    { id: 'phone', label: 'Phone Number', type: 'tel', placeholder: '+1234567890' },
+                ],
+                encode: (v) => `tel:${v.phone || ''}`,
+            },
+            sms: {
+                label: 'SMS',
+                fields: [
+                    { id: 'sms_to', label: 'Phone Number', type: 'tel', placeholder: '+1234567890' },
+                    { id: 'sms_msg', label: 'Message', type: 'textarea', placeholder: 'Your SMS…' },
+                ],
+                encode: (v) => `smsto:${v.sms_to || ''}:${v.sms_msg || ''}`,
+            },
+            vcard: {
+                label: 'vCard',
+                fields: [
+                    { id: 'fn', label: 'Full Name', type: 'text', placeholder: 'John Doe' },
+                    { id: 'org', label: 'Organisation', type: 'text', placeholder: 'Acme Corp' },
+                    { id: 'tel', label: 'Phone', type: 'tel', placeholder: '+1234567890' },
+                    { id: 'vemail', label: 'Email', type: 'email', placeholder: 'john@acme.com' },
+                    { id: 'adr', label: 'Address', type: 'text', placeholder: '123 Main St, City' },
+                    { id: 'url_vc', label: 'Website', type: 'url', placeholder: 'https://johndoe.com' },
+                ],
+                encode: (v) =>
+                    `BEGIN:VCARD\nVERSION:3.0\nFN:${v.fn || ''}\nORG:${v.org || ''}\nTEL:${v.tel || ''}\nEMAIL:${v.vemail || ''}\nADR:;;${v.adr || ''};;;;\nURL:${v.url_vc || ''}\nEND:VCARD`,
+            },
+            social: {
+                label: 'Social',
+                fields: [
+                    { id: 'platform', label: 'Platform', type: 'select', options: ['Instagram', 'Twitter/X', 'LinkedIn', 'YouTube', 'TikTok', 'GitHub', 'Facebook', 'Other'] },
+                    { id: 'social_url', label: 'Profile URL', type: 'url', placeholder: 'https://instagram.com/yourhandle' },
+                ],
+                encode: (v) => v.social_url || '',
+            },
+        };
+
+        // ── Cached values for each type ────────────────────────────
+        const savedValues = {};
+
+        // ── DOM Refs ───────────────────────────────────────────────
+        const dynFields = document.getElementById('dynamic-fields');
+        const qrContainer = document.getElementById('qr-container');
+        const skeleton = document.getElementById('skeleton');
+        const emptyState = document.getElementById('empty-state');
+        const encodedStrip = document.getElementById('encoded-strip');
+        const downloadBtn = document.getElementById('download-btn');
+        const copyBtn = document.getElementById('copy-btn');
+        const resetBtn = document.getElementById('reset-btn');
+        const copyRawBtn = document.getElementById('copy-raw-btn');
+        const fgInput = document.getElementById('fg-color');
+        const bgInput = document.getElementById('bg-color');
+        const fgPreview = document.getElementById('fg-preview');
+        const bgPreview = document.getElementById('bg-preview');
+        const fgHex = document.getElementById('fg-hex');
+        const bgHex = document.getElementById('bg-hex');
+        const sizeSlider = document.getElementById('qr-size');
+        const sizeVal = document.getElementById('size-val');
+        const ecLevel = document.getElementById('error-level');
+        const logoInput = document.getElementById('logo-input');
+        const removeLogoBtn = document.getElementById('remove-logo');
+        const uploadInner = document.getElementById('upload-inner');
+        const qrTypeBadge = document.getElementById('qr-type-badge');
+        const statChars = document.getElementById('stat-chars');
+        const statType = document.getElementById('stat-type');
+        const statEcl = document.getElementById('stat-ecl');
+        const statSize = document.getElementById('stat-size');
+
+        let qrInstance = null;
+        let generateTimer = null;
+
+        // ── Render dynamic input fields ────────────────────────────
+        function renderFields(type) {
+            const def = TYPES[type];
+            dynFields.innerHTML = '';
+            dynFields.className = 'fade-in flex flex-col gap-4';
+
+            const saved = savedValues[type] || {};
+
+            def.fields.forEach(f => {
+                const wrap = document.createElement('div');
+
+                if (f.type === 'select') {
+                    wrap.innerHTML = `
+          <label class="lbl">${f.label}</label>
+          <div style="position:relative">
+            <select class="field" id="field-${f.id}">
+              ${f.options.map(o => `<option value="${o}" ${saved[f.id] === o ? 'selected' : ''}>${o}</option>`).join('')}
+            </select>
+            <svg style="position:absolute;right:12px;top:50%;transform:translateY(-50%);pointer-events:none;color:var(--muted)" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5"/></svg>
+          </div>`;
+                } else if (f.type === 'textarea') {
+                    wrap.innerHTML = `
+          <label class="lbl">${f.label}</label>
+          <textarea class="field" id="field-${f.id}" rows="3" placeholder="${f.placeholder}">${saved[f.id] || ''}</textarea>`;
+                } else {
+                    wrap.innerHTML = `
+          <label class="lbl">${f.label}</label>
+          <input class="field" id="field-${f.id}" type="${f.type}" placeholder="${f.placeholder}" value="${saved[f.id] || ''}" />`;
+                }
+
+                // listen for changes
+                wrap.querySelectorAll('input, select, textarea').forEach(el => {
+                    el.addEventListener('input', onFieldChange);
+                    el.addEventListener('change', onFieldChange);
+                });
+
+                dynFields.appendChild(wrap);
+            });
+        }
+
+        // ── Collect current field values ───────────────────────────
+        function collectValues(type) {
+            const def = TYPES[type];
+            const values = {};
+            def.fields.forEach(f => {
+                const el = document.getElementById(`field-${f.id}`);
+                if (el) values[f.id] = el.value;
+            });
+            return values;
+        }
+
+        // ── Encode data string ─────────────────────────────────────
+        function encode(type) {
+            const values = collectValues(type);
+            savedValues[type] = values;
+            return TYPES[type].encode(values);
+        }
+
+        // ── Generate QR ────────────────────────────────────────────
+        function generateQR() {
+            const data = encode(state.type);
+            state.encodedData = data;
+
+            // Update info strip
+            encodedStrip.textContent = data || '—';
+            statChars.textContent = data.length;
+            statType.textContent = TYPES[state.type].label;
+            statEcl.textContent = state.ecl;
+            statSize.textContent = `${state.size}px`;
+
+            if (!data.trim()) {
+                skeleton.style.display = 'none';
+                qrContainer.style.display = 'none';
+                emptyState.style.display = 'block';
+                setActionState(false);
+                return;
+            }
+
+            emptyState.style.display = 'none';
+            skeleton.style.display = 'block';
+            qrContainer.style.display = 'none';
+
+            // Destroy previous instance
+            if (qrInstance) {
+                qrInstance.clear();
+                qrContainer.innerHTML = '';
+                qrInstance = null;
+            }
+
+            const ecMap = { L: QRCode.CorrectLevel.L, M: QRCode.CorrectLevel.M, Q: QRCode.CorrectLevel.Q, H: QRCode.CorrectLevel.H };
+
+            try {
+                qrInstance = new QRCode(qrContainer, {
+                    text: data,
+                    width: state.size,
+                    height: state.size,
+                    colorDark: state.fgColor,
+                    colorLight: state.bgColor,
+                    correctLevel: ecMap[state.ecl] || QRCode.CorrectLevel.M,
+                });
+            } catch (e) {
+                skeleton.style.display = 'none';
+                emptyState.style.display = 'block';
+                emptyState.querySelector('p').textContent = 'Data too long for this QR type.';
+                setActionState(false);
+                return;
+            }
+
+            // Wait for canvas to render
+            setTimeout(() => {
+                if (state.logoDataUrl) overlayLogo();
+                skeleton.style.display = 'none';
+                qrContainer.style.display = 'flex';
+                qrContainer.style.justifyContent = 'center';
+                state.qrGenerated = true;
+                setActionState(true);
+                saveToStorage();
+            }, 120);
+        }
+
+        // ── Overlay logo on canvas ─────────────────────────────────
+        function overlayLogo() {
+            const canvas = qrContainer.querySelector('canvas');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            const img = new Image();
+            img.onload = () => {
+                const logoSize = canvas.width * 0.22;
+                const x = (canvas.width - logoSize) / 2;
+                const y = (canvas.height - logoSize) / 2;
+                // White backing
+                ctx.fillStyle = '#ffffff';
+                ctx.beginPath();
+                ctx.roundRect(x - 4, y - 4, logoSize + 8, logoSize + 8, 8);
+                ctx.fill();
+                ctx.drawImage(img, x, y, logoSize, logoSize);
+            };
+            img.src = state.logoDataUrl;
+        }
+
+        // ── Action button states ───────────────────────────────────
+        function setActionState(enabled) {
+            [downloadBtn, copyBtn].forEach(btn => {
+                btn.disabled = !enabled;
+                btn.style.opacity = enabled ? '1' : '0.4';
+                btn.style.cursor = enabled ? 'pointer' : 'not-allowed';
+            });
+        }
+
+        // ── Debounced generate trigger ─────────────────────────────
+        function scheduleGenerate(delay = 300) {
+            clearTimeout(generateTimer);
+            generateTimer = setTimeout(generateQR, delay);
+        }
+
+        function onFieldChange() { scheduleGenerate(); }
+
+        // ── Tab switching ──────────────────────────────────────────
+        document.getElementById('type-tabs').addEventListener('click', (e) => {
+            const btn = e.target.closest('.tab-btn');
+            if (!btn) return;
+            document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.type = btn.dataset.type;
+            qrTypeBadge.textContent = TYPES[state.type].label;
+            statType.textContent = TYPES[state.type].label;
+            renderFields(state.type);
+            scheduleGenerate(100);
+        });
+
+        // ── Colors ────────────────────────────────────────────────
+        fgInput.addEventListener('input', () => {
+            state.fgColor = fgInput.value;
+            fgPreview.style.background = state.fgColor;
+            fgHex.textContent = state.fgColor;
+            scheduleGenerate();
+        });
+        bgInput.addEventListener('input', () => {
+            state.bgColor = bgInput.value;
+            bgPreview.style.background = state.bgColor;
+            bgHex.textContent = state.bgColor;
+            scheduleGenerate();
+        });
+
+        // ── Size slider ────────────────────────────────────────────
+        sizeSlider.addEventListener('input', () => {
+            state.size = parseInt(sizeSlider.value);
+            sizeVal.textContent = state.size;
+            statSize.textContent = `${state.size}px`;
+            scheduleGenerate();
+        });
+
+        // ── Error correction ───────────────────────────────────────
+        ecLevel.addEventListener('change', () => {
+            state.ecl = ecLevel.value;
+            statEcl.textContent = state.ecl;
+            scheduleGenerate();
+        });
+
+        // ── Logo upload ────────────────────────────────────────────
+        logoInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                state.logoDataUrl = ev.target.result;
+                uploadInner.innerHTML = `<p class="text-xs font-600" style="color:var(--accent)">✓ ${file.name}</p>`;
+                removeLogoBtn.style.display = 'inline-flex';
+                scheduleGenerate(100);
+            };
+            reader.readAsDataURL(file);
+        });
+
+        removeLogoBtn.addEventListener('click', () => {
+            state.logoDataUrl = null;
+            logoInput.value = '';
+            uploadInner.innerHTML = `
+      <svg class="mx-auto mb-1" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" style="color:var(--muted)">
+        <path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+      </svg>
+      <p class="text-xs" style="color:var(--muted)">Click to upload logo image</p>`;
+            removeLogoBtn.style.display = 'none';
+            scheduleGenerate(100);
+        });
+
+        // ── Download ───────────────────────────────────────────────
+        downloadBtn.addEventListener('click', () => {
+            const canvas = qrContainer.querySelector('canvas');
+            if (!canvas) return;
+            const link = document.createElement('a');
+            link.download = `qr-forge-${state.type}-${Date.now()}.png`;
+            link.href = canvas.toDataURL('image/png');
+            link.click();
+            showToast('Downloaded!');
+        });
+
+        // ── Copy encoded data ──────────────────────────────────────
+        copyBtn.addEventListener('click', () => {
+            if (!state.encodedData) return;
+            navigator.clipboard.writeText(state.encodedData).then(() => showToast('Copied to clipboard!'));
+        });
+        copyRawBtn.addEventListener('click', () => {
+            if (!state.encodedData) return;
+            navigator.clipboard.writeText(state.encodedData).then(() => showToast('Copied!'));
+        });
+
+        // ── Reset ──────────────────────────────────────────────────
+        resetBtn.addEventListener('click', () => {
+            Object.keys(savedValues).forEach(k => delete savedValues[k]);
+            state.logoDataUrl = null;
+            state.fgColor = '#000000';
+            state.bgColor = '#ffffff';
+            state.size = 240;
+            state.ecl = 'M';
+
+            fgInput.value = '#000000';
+            bgInput.value = '#ffffff';
+            fgPreview.style.background = '#000000';
+            bgPreview.style.background = '#ffffff';
+            fgHex.textContent = '#000000';
+            bgHex.textContent = '#ffffff';
+            sizeSlider.value = 240;
+            sizeVal.textContent = '240';
+            ecLevel.value = 'M';
+            removeLogoBtn.style.display = 'none';
+
+            renderFields(state.type);
+            skeleton.style.display = 'block';
+            qrContainer.style.display = 'none';
+            emptyState.style.display = 'none';
+            qrContainer.innerHTML = '';
+            if (qrInstance) { qrInstance.clear(); qrInstance = null; }
+            encodedStrip.textContent = '—';
+            statChars.textContent = '0';
+            setActionState(false);
+            localStorage.removeItem('qr-forge-state');
+            showToast('Reset!');
+        });
+
+        // ── Toast ──────────────────────────────────────────────────
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.classList.add('show');
+            setTimeout(() => t.classList.remove('show'), 2200);
+        }
+
+        // ── Dark mode ──────────────────────────────────────────────
+        let isDark = false;
+        function toggleDark() {
+            isDark = !isDark;
+            document.documentElement.classList.toggle('dark', isDark);
+            const track = document.getElementById('dark-toggle');
+            track.classList.toggle('on', isDark);
+            document.getElementById('dark-label').textContent = isDark ? 'Dark' : 'Light';
+            localStorage.setItem('qr-forge-dark', isDark ? '1' : '0');
+        }
+
+        // ── Persist state to localStorage ─────────────────────────
+        function saveToStorage() {
+            try {
+                localStorage.setItem('qr-forge-state', JSON.stringify({
+                    type: state.type,
+                    fgColor: state.fgColor,
+                    bgColor: state.bgColor,
+                    size: state.size,
+                    ecl: state.ecl,
+                    savedValues,
+                }));
+            } catch (e) { }
+        }
+
+        function loadFromStorage() {
+            try {
+                const raw = localStorage.getItem('qr-forge-state');
+                if (!raw) return;
+                const s = JSON.parse(raw);
+                if (s.type && TYPES[s.type]) state.type = s.type;
+                if (s.fgColor) state.fgColor = s.fgColor;
+                if (s.bgColor) state.bgColor = s.bgColor;
+                if (s.size) state.size = s.size;
+                if (s.ecl) state.ecl = s.ecl;
+                if (s.savedValues) Object.assign(savedValues, s.savedValues);
+
+                // Apply
+                fgInput.value = state.fgColor;
+                bgInput.value = state.bgColor;
+                fgPreview.style.background = state.fgColor;
+                bgPreview.style.background = state.bgColor;
+                fgHex.textContent = state.fgColor;
+                bgHex.textContent = state.bgColor;
+                sizeSlider.value = state.size;
+                sizeVal.textContent = state.size;
+                ecLevel.value = state.ecl;
+
+                // Activate correct tab
+                document.querySelectorAll('.tab-btn').forEach(b => {
+                    b.classList.toggle('active', b.dataset.type === state.type);
+                });
+                qrTypeBadge.textContent = TYPES[state.type].label;
+            } catch (e) { }
+        }
+
+        // ── Init ───────────────────────────────────────────────────
+        (function init() {
+            // Dark mode from storage
+            if (localStorage.getItem('qr-forge-dark') === '1') toggleDark();
+
+            loadFromStorage();
+            renderFields(state.type);
+            scheduleGenerate(400);
+        })();
+    </script>
+</body>
+
+</html>
